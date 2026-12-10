@@ -88,3 +88,8 @@ label input{width:100%;background:var(--base);border:1px solid var(--line);borde
 .backup-tools{margin:28px 0 0;padding:14px;border:1px solid var(--line);border-radius:8px;color:var(--mute)}
 .backup-tools summary{cursor:pointer;font-weight:600}
 .backup-tools p{font-size:13px}
+label textarea,label select{min-width:0;width:100%;background:var(--base);border:1px solid var(--line);border-radius:7px;padding:9px;color:var(--text);font:inherit}
+#import-dialog{width:min(720px,calc(100% - 24px));max-height:90dvh}
+#import-dialog summary,.plan-exercise summary{cursor:pointer;margin-bottom:8px}
+#import-dialog p,.plan-exercise p{white-space:pre-line}
+#plan-actions select{max-width:100%}

@@ -26,3 +26,12 @@ GitHub Pages serves the static app and its built-in nutrition estimates. To use 
 ```
 
 Run `python3 tools/server.py` for local testing on port 3000. Use an authenticated host for the server before making the API-enabled version reachable online. OpenAI estimates send the food description and portion to the API when you tap Estimate. For offline use, Form falls back to its built-in food estimates.
+
+## Update an existing Form installation
+
+1. From the existing Form Home Screen icon, export a backup under **Journal backup**. Save that file privately.
+2. Extract this release. In the **same GitHub repository and publishing branch**, upload the extracted files and folders over your current files. Keep `index.html` at the repository root and keep both `.mjs` files inside `vendor/build/`.
+3. After the Pages deployment finishes, reopen Form online using the same Home Screen icon. If the Plans tab still looks like the previous version, close and reopen Form after the new page has loaded.
+4. Open **Plans → Import workout PDF**. Choose a PDF with selectable text and tables headed `Week 1, Day 1 — Workout Name` and columns Exercise, Sets, Reps, Target Weight, Rest, and Notes. For the example 12-week plan, choose **December 10, 2026** as Day 1. Review the parsed days and progression notes, make any changes, then save. Use the week selector and **Edit plan** to change an individual scheduled session.
+
+Form reads PDF files on your device. Scan-only PDFs and arbitrary table layouts are outside this import format. The app preserves rep ranges, timed and step targets, load ranges, rest, and exercise and phase notes. For the source plan it applies explicitly listed later-phase treadmill durations. Conditional changes such as a fatigue-based deload and changes to working weights remain visible as guidance so you can decide when to make them.

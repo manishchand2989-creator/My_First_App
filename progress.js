@@ -4,6 +4,7 @@ const progressKey = 'form-progress-v1';
 let progress = {weights: [], plans: [], height: ''};
 let editingPlan;
 const workoutDates = new Map();
+let selectedPlanWeek;
 let draftDate = dateKey(new Date());
 
 function loadProgress() {
@@ -196,17 +197,35 @@ function drawWeightChart(weights, summary) {
 
 function showPlans() {
   workspaceView.innerHTML = heading('TRAINING', 'Workout plans', 'Build a routine, choose a future date, and log each exercise when you train.') + `
-    <div class="workspace-actions"><button class="primary" data-new-plan>＋ New plan</button></div>
+    <div class="workspace-actions" id="plan-actions"><button class="primary" data-new-plan>＋ New plan</button></div>
     <div id="plan-editor"></div><div id="plan-list"></div>`;
   workspaceView.querySelector('[data-new-plan]').onclick = () => {
     editingPlan = {title: '', date: '', exercises: []};
     showPlanEditor();
     workspaceView.querySelector('#plan-editor input').focus();
   };
+  installImportControls(workspaceView.querySelector('#plan-actions'));
   const list = workspaceView.querySelector('#plan-list');
+  const weekKey = plan => plan.imported.start + '/' + plan.imported.week;
+  const imported = progress.plans.filter(plan => plan.imported).sort((a, b) => a.date.localeCompare(b.date));
+  if (imported.length) {
+    const weeks = new Map(imported.map(plan => [weekKey(plan), plan]));
+    const today = dateKey(new Date());
+    if (!weeks.has(selectedPlanWeek)) selectedPlanWeek = weekKey(imported.find(plan => plan.date >= today) ?? imported.at(-1));
+    const label = document.createElement('label');
+    label.textContent = 'Imported workout week';
+    const select = document.createElement('select');
+    for (const [key, plan] of weeks) {
+      select.add(new Option('Week ' + plan.imported.week + ' · ' + formatDay(importDate(plan.imported.start, plan.imported.week, 1)), key));
+    }
+    select.value = selectedPlanWeek;
+    select.onchange = () => { selectedPlanWeek = select.value; showPlans(); };
+    label.append(select);
+    workspaceView.querySelector('#plan-actions').append(label);
+  }
   list.style.marginTop = '14px';
   if (!progress.plans.length) list.innerHTML = '<p class="empty">No workout plans yet. Add one to get started.</p>';
-  progress.plans.forEach(plan => {
+  progress.plans.filter(plan => !plan.imported || weekKey(plan) === selectedPlanWeek).forEach(plan => {
     const card = document.createElement('article');
     card.className = 'card workspace-card';
     card.innerHTML = `<h2></h2><div class="workspace-actions">
@@ -214,6 +233,16 @@ function showPlans() {
       <button class="outline" data-edit>Edit plan</button><button class="outline" data-delete>Delete plan</button>
       </div><div class="plan-items"></div>`;
     card.querySelector('h2').textContent = plan.title;
+    if (plan.imported) {
+      const details = document.createElement('details');
+      details.className = 'plan-exercise';
+      details.innerHTML = '<summary>Week and progression notes</summary><p></p><details><summary>Program notes</summary><p></p></details>';
+      const {week, day, notes, phase} = plan.imported;
+      const [current, program] = details.querySelectorAll('p');
+      current.textContent = ['Week ' + week + ', Day ' + day, phase?.label, phase?.training, phase?.cardio, plan.planNotes].filter(Boolean).join(' · ');
+      program.textContent = notes;
+      card.querySelector('.plan-items').before(details);
+    }
     const date = card.querySelector('input');
     date.value = workoutDates.get(plan.id) ?? (plan.date || dateKey(new Date()));
     card.querySelector('[data-edit]').onclick = () => {
@@ -237,8 +266,10 @@ function showPlans() {
         row.className = 'entry';
         row.innerHTML = '<div class="entry-info"><strong></strong><small></small></div><button class="outline"></button>';
         row.querySelector('strong').textContent = exercise.name;
-        row.querySelector('small').textContent = exercise.sets + ' sets × ' + exercise.reps + ' reps'
-          + (exercise.weight === '' ? '' : ' · ' + exercise.weight + ' kg') + (entry ? ' · Logged' : '');
+        const target = exercise.target ? exercise.target + (exercise.unit === 'reps' && !/reps/i.test(exercise.target) ? ' reps' : '') : exercise.reps + ' reps';
+        const load = exercise.weightTarget || (exercise.weight === '' ? '' : exercise.weight + ' kg');
+        row.querySelector('small').textContent = [exercise.sets + ' sets × ' + target, load,
+          exercise.rest && 'Rest ' + exercise.rest, exercise.notes, entry && 'Logged'].filter(Boolean).join(' · ');
         const log = row.querySelector('button');
         log.textContent = entry ? 'Edit log' : 'Log exercise';
         log.disabled = !date.value || date.value > dateKey(new Date());
@@ -270,6 +301,7 @@ function showPlanEditor() {
         <label>Plan name<input name="title" maxlength="100" placeholder="e.g. Full body A" required></label>
         <label>Schedule for (optional)<input name="date" type="date"></label>
       </div>
+      ${editingPlan.imported ? '<label>Notes for this workout<textarea name="planNotes" rows="3"></textarea></label>' : ''}
       <div class="plan-rows"></div>
       <div class="workspace-actions"><button class="outline" type="button" data-more>＋ Add exercise</button>
       <button class="primary">Save plan</button><button class="outline" type="button" data-cancel>Cancel</button></div>
@@ -278,6 +310,8 @@ function showPlanEditor() {
   const planForm = editor.querySelector('form');
   planForm.elements.title.value = editingPlan.title;
   planForm.elements.date.value = editingPlan.date;
+  planForm.elements.date.required = Boolean(editingPlan.imported);
+  if (editingPlan.imported) planForm.elements.planNotes.value = editingPlan.planNotes ?? '';
   const rows = editor.querySelector('.plan-rows');
   function addRow(exercise = {}) {
     const row = document.createElement('div');
@@ -286,11 +320,15 @@ function showPlanEditor() {
     row.innerHTML = `<div class="inline-fields">
       <label>Exercise name<input name="name" maxlength="100" required></label>
       <label>Sets<input name="sets" type="number" min="1" step="1" required></label>
+      ${editingPlan.imported ? `<label>Reps, time, or steps<input name="target" required pattern=".*[0-9].*"></label>
+      <label>Target weight<input name="weightTarget"></label>
+      <label>Rest<input name="rest"></label>
+      <label>Exercise notes<textarea name="notes" rows="2"></textarea></label>` : `
       <label>Reps<input name="reps" type="number" min="1" step="1" required></label>
-      <label>Weight (kg)<input name="weight" type="number" min="0" step="any"></label>
+      <label>Weight (kg)<input name="weight" type="number" min="0" step="any"></label>`}
       <button class="outline" type="button">Remove</button>
     </div>`;
-    row.querySelectorAll('input').forEach(input => { input.value = exercise[input.name] ?? ''; });
+    row.querySelectorAll('input,textarea').forEach(input => { input.value = exercise[input.name] ?? ''; });
     row.querySelector('button').onclick = () => {
       if (rows.children.length === 1) {
         announce('Keep at least one exercise in the plan.');
@@ -310,13 +348,17 @@ function showPlanEditor() {
     const title = planForm.elements.title.value.trim();
     const exercises = [...rows.children].map(row => ({
       id: row.dataset.id,
-      ...Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.name, input.value.trim()])),
+      ...Object.fromEntries([...row.querySelectorAll('input,textarea')].map(input => [input.name, input.value.trim()])),
     }));
     if (!title || exercises.some(exercise => !exercise.name)) {
       announce('Enter a plan name and a name for each exercise.');
       return;
     }
-    const plan = {id: editingPlan.id ?? crypto.randomUUID(), title, date: planForm.elements.date.value, exercises};
+    if (editingPlan.imported) exercises.forEach(exercise => Object.assign(exercise, {
+      reps: firstNumber(exercise.target), unit: measureOf(exercise.target), weight: '',
+    }));
+    const plan = {...editingPlan, id: editingPlan.id ?? crypto.randomUUID(), title, date: planForm.elements.date.value, exercises};
+    if (editingPlan.imported) plan.planNotes = planForm.elements.planNotes.value.trim();
     const updated = editingPlan.id ? progress.plans.map(item => item.id === plan.id ? plan : item) : [...progress.plans, plan];
     if (saveProgress({...progress, plans: updated}, 'Workout plan saved.')) {
       workoutDates.delete(plan.id);

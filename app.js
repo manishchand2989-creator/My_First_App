@@ -127,7 +127,7 @@ function renderEntry(record) {
   row.querySelector('strong').textContent = record.type === 'hydration' ? 'Water' : record.name;
   let details;
   if (record.type === 'training') {
-    details = record.sets + ' sets × ' + record.reps + ' reps';
+    details = record.sets + ' sets × ' + record.reps + ' ' + (record.unit || 'reps');
     if (record.weight !== '') details += ' · ' + record.weight + ' kg';
   } else if (record.type === 'nutrition') {
     details = [record.portion, record.calories === '' ? '' : record.calories + ' kcal'].filter(Boolean).join(' · ') || 'Food entry';
@@ -164,16 +164,22 @@ function persist(next, message) {
 
 function openForm(type, record, planned) {
   const entryDate = planned?.date ?? dateInput.value;
-  activeForm = {type, date: entryDate, id: record?.id ?? planned?.id};
+  activeForm = {type, date: entryDate, id: record?.id ?? planned?.id, unit: record?.unit ?? planned?.unit};
   document.querySelector('#dialog-title').textContent = record ? 'Edit entry' : categories[type].action;
   document.querySelector('#form-date').textContent = dateLabel.format(new Date(entryDate + 'T12:00:00'));
   const fields = document.querySelector('#fields');
   fields.replaceChildren();
   categories[type].fields.forEach(([name, title, type, placeholder, min, step]) => {
+    if (name === 'reps' && activeForm.unit && activeForm.unit !== 'reps') {
+      title = 'Actual ' + activeForm.unit + ' per set';
+      placeholder = planned?.target ?? '';
+      if (activeForm.unit !== 'steps') step = 'any';
+    }
+    if (name === 'weight' && planned?.weightTarget) placeholder = 'Target: ' + planned.weightTarget;
     const label = document.createElement('label');
     label.textContent = title;
     const input = document.createElement('input');
-    Object.assign(input, {name, type, placeholder, required: !title.includes('(optional)'), value: record?.[name] ?? planned?.[name] ?? ''});
+    Object.assign(input, {name, type, placeholder, required: !title.includes('(optional)'), value: record?.[name] ?? (name === 'reps' && planned?.target ? '' : planned?.[name]) ?? ''});
     if (type === 'number') Object.assign(input, {min, step});
     else input.maxLength = 100;
     label.append(input);

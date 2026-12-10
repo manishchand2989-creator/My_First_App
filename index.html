@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer></script>
 <script src="nutrition.js" defer></script>
+<script src="pdf-plan.js" defer></script>
+<script src="pdf-import.js" defer></script>
 <script src="progress.js" defer></script>
 <script src="backup.js" defer></script>
 <script src="install.js" defer></script>
@@ -52,6 +54,7 @@
 <dialog id="dialog" aria-labelledby="dialog-title">
   <form id="form"><div class="dialog-head"><h2 id="dialog-title"></h2><button class="close outline" type="button" aria-label="Close">×</button></div><p id="form-date"></p><div id="fields"></div><div id="estimate"></div><button class="primary save" type="submit">Save entry</button></form>
 </dialog>
+<dialog id="import-dialog" aria-labelledby="import-title"><form></form></dialog>
 <div id="notice" role="status"></div>
 </body>
 </html>
