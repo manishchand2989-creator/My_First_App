@@ -1,0 +1,28 @@
+# Form Fitness Journal
+
+Form tracks exercises, workout plans, meals, water, and weigh-ins. It includes a weight history chart, BMI calculator, and built-in nutrition estimates for common foods.
+
+## Publish from GitHub
+
+1. Create a repository named `form` and initialize it with a README so it has a `main` branch. For the simplest GitHub Pages setup, choose a public repository. The repository contains app code. Your journal entries are stored in the browser you use.
+2. Unzip the Form source bundle. Upload the **contents** of the extracted folder to the top level of the repository. Open **Add file → Upload files** in GitHub and commit the upload. Check that `index.html` is visible beside `README.md`.
+3. Open **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, select **main** and **/ (root)**, then save.
+4. When GitHub finishes deployment, use **Visit site** in Pages settings. The address for a repository named `form` typically looks like `https://YOUR-USERNAME.github.io/form/`.
+
+## Add Form to your iPhone
+
+1. Open the published address in **Safari** while online.
+2. Tap **Share → Add to Home Screen**, turn on **Open as Web App** if the option appears, then tap **Add**.
+3. Open **Form** from its new icon while online once so it can cache the app. After setup, you can log entries offline.
+
+Your entries stay in the app on that device. Use **Journal backup → Export backup** and save the JSON file in Files to keep a copy. To move from a preview or another browser, export a backup there, open Form from the new Home Screen icon, and use **Import backup**. Import keeps existing entries when an ID or weigh-in date overlaps. Keep backup files private.
+
+## Optional OpenAI estimates
+
+GitHub Pages serves the static app and its built-in nutrition estimates. To use OpenAI, run the included Python server on a host that can run Python, with the key provided through its server-side secret settings as `OPENAI_API_KEY`. Never commit the key or put it in JavaScript. Enable the endpoint by adding this tag to the HTML head when serving through that backend:
+
+```html
+<meta name="form-nutrition-api" content="./api/nutrition">
+```
+
+Run `python3 tools/server.py` for local testing on port 3000. Use an authenticated host for the server before making the API-enabled version reachable online. OpenAI estimates send the food description and portion to the API when you tap Estimate. For offline use, Form falls back to its built-in food estimates.
