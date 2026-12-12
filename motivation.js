@@ -38,12 +38,38 @@ function fillThoughtSettings() {
   thoughtsForm.elements.time.value = progress.reminderTime || '08:00';
 }
 
-function quotesFromForm() {
-  return [...new Set(thoughtsForm.elements.quotes.value.split(/\r?\n/).map(quote => quote.trim()).filter(Boolean))];
+function thoughtsFromText(text) {
+  return [...new Set(text.split(/\r?\n/)
+    .map(line => line.trim().replace(/^\d+\s*[.)]\s+/, '').trim())
+    .filter(Boolean))];
 }
 
+const thoughtFile = document.querySelector('#thought-file');
+const thoughtFileStatus = document.querySelector('#thought-file-status');
+thoughtsForm.querySelector('[data-import-thoughts]').onclick = () => thoughtFile.click();
+thoughtFile.onchange = async () => {
+  const file = thoughtFile.files[0];
+  thoughtFile.value = '';
+  if (!file) return;
+  if (file.size > 1024 * 1024) {
+    thoughtFileStatus.textContent = 'Choose a text file under 1 MB.';
+    return;
+  }
+  try {
+    const quotes = thoughtsFromText(await file.text());
+    if (!quotes.length || quotes.length > 500 || quotes.some(quote => quote.length > 500)) {
+      thoughtFileStatus.textContent = 'Choose a text file with 1 to 500 thoughts, up to 500 characters each.';
+      return;
+    }
+    thoughtsForm.elements.quotes.value = quotes.join('\n');
+    thoughtFileStatus.textContent = quotes.length + ' thoughts loaded. Tap Save thoughts to use them.';
+  } catch {
+    thoughtFileStatus.textContent = 'This text file could not be read.';
+  }
+};
+
 function saveThoughtSettings() {
-  const thoughts = quotesFromForm();
+  const thoughts = thoughtsFromText(thoughtsForm.elements.quotes.value);
   if (thoughts.length > 500 || thoughts.some(quote => quote.length > 500)) {
     announce('Use up to 500 thoughts, with 500 characters or fewer per line.');
     return false;
@@ -96,6 +122,7 @@ function makeReminderCalendar(now, time, quotes) {
 
 thoughtsPanel.querySelector('[data-thoughts]').onclick = () => {
   fillThoughtSettings();
+  thoughtFileStatus.textContent = '';
   document.querySelector('#thought-dialog').showModal();
 };
 thoughtsForm.querySelector('[data-close]').onclick = () => document.querySelector('#thought-dialog').close();

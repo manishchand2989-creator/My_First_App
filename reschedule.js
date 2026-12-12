@@ -46,9 +46,49 @@ function markMissed(plan) {
     + (displaced ? '\n' + displaced + ' scheduled ' + (displaced === 1 ? 'workout will' : 'workouts will') + ' also move to make room.' : '');
   if (!confirm(message)) return;
   const updated = progress.plans.map(item => moves.has(item.id) ? {...item, ...moves.get(item.id)} : item);
-  if (saveProgress({...progress, plans: updated}, 'Workout moved to ' + formatDay(destination) + '.')) {
+  const previous = progress.plans.filter(item => moves.has(item.id)).map(item => ({
+    id: item.id, date: item.date, missedOn: item.missedOn, movedTo: moves.get(item.id).date,
+  }));
+  const originalDates = new Set(previous.map(item => item.date).filter(Boolean));
+  const neighbors = progress.plans.filter(item => originalDates.has(item.date) && !moves.has(item.id))
+    .map(item => item.id);
+  const lastScheduleMove = {previous, neighbors};
+  if (saveProgress({...progress, plans: updated, lastScheduleMove}, 'Workout moved to ' + formatDay(destination) + '.')) {
     for (const id of moves.keys()) workoutDates.delete(id);
     editingPlan = undefined;
     showPlans();
   }
+}
+
+function showRescheduleUndo(container) {
+  const move = progress.lastScheduleMove;
+  if (!move) return;
+
+  const restore = new Map(move.previous.map(item => [item.id, item]));
+  const allowed = new Set([...restore.keys(), ...move.neighbors]);
+  const dates = new Set(move.previous.map(item => item.date).filter(Boolean));
+  const button = document.createElement('button');
+  button.className = 'outline';
+  button.textContent = 'Undo last Missed';
+  button.onclick = () => {
+    const changed = move.previous.some(item => {
+      const current = progress.plans.find(plan => plan.id === item.id);
+      return !current || current.date !== item.movedTo || hasPlanLogs(current, current.date);
+    });
+    const occupied = progress.plans.some(plan => dates.has(plan.date) && !allowed.has(plan.id));
+    if (changed || occupied) {
+      announce('This move can no longer be undone automatically. Use Edit plan to adjust the dates.');
+      return;
+    }
+    const plans = progress.plans.map(plan => {
+      const original = restore.get(plan.id);
+      return original ? {...plan, date: original.date, missedOn: original.missedOn} : plan;
+    });
+    if (saveProgress({...progress, plans, lastScheduleMove: null}, 'Original workout dates restored.')) {
+      for (const id of restore.keys()) workoutDates.delete(id);
+      editingPlan = undefined;
+      showPlans();
+    }
+  };
+  container.append(button);
 }

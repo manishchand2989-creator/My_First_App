@@ -66,6 +66,9 @@
     <div class="dialog-head"><h2 id="thought-dialog-title">Thoughts &amp; reminders</h2><button class="outline close" type="button" data-close aria-label="Close">×</button></div>
     <label>Your thoughts<textarea name="quotes" rows="6" placeholder="One thought per line"></textarea></label>
     <small>Leave blank to use Form’s starter thoughts.</small>
+    <div><button class="outline" type="button" data-import-thoughts>Import thoughts (.txt)</button>
+    <input type="file" id="thought-file" accept=".txt,text/plain" hidden>
+    <small id="thought-file-status" role="status"></small></div>
     <label>Daily reminder time<input name="time" type="time" required></label>
     <p>Download 100 days of reminders, then import the file into a calendar with alerts enabled.</p>
     <div class="workspace-actions"><button class="primary" value="save">Save thoughts</button><button class="outline" value="download">Download calendar reminders</button></div>

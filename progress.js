@@ -205,6 +205,7 @@ function showPlans() {
     workspaceView.querySelector('#plan-editor input').focus();
   };
   installImportControls(workspaceView.querySelector('#plan-actions'));
+  showRescheduleUndo(workspaceView.querySelector('#plan-actions'));
   const list = workspaceView.querySelector('#plan-list');
   const weekKey = plan => plan.imported.start + '/' + plan.imported.week;
   const imported = progress.plans.filter(plan => plan.imported).sort((a, b) => a.date.localeCompare(b.date));
@@ -379,3 +380,15 @@ function showPlanEditor() {
 }
 
 render();
+
+let lastPlansDay = dateKey(new Date());
+function refreshPlanDay() {
+  const today = dateKey(new Date());
+  if (today !== lastPlansDay && currentView() === 'plans' && !editingPlan && !document.querySelector('dialog[open]')) {
+    showPlans();
+    lastPlansDay = today;
+  }
+}
+window.addEventListener('focus', refreshPlanDay);
+document.addEventListener('visibilitychange', refreshPlanDay);
+setInterval(refreshPlanDay, 60000);

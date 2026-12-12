@@ -1,7 +1,7 @@
 'use strict';
 
 const prefix = 'form-offline-' + self.registration.scope + '-';
-const cacheName = prefix + '4';
+const cacheName = prefix + '5';
 const shell = ['./', './index.html', './style.css', './app.js', './progress.js', './nutrition.js',
   './backup.js', './motivation.js', './reschedule.js', './pdf-plan.js', './pdf-import.js', './vendor/build/pdf.min.mjs', './vendor/build/pdf.worker.min.mjs', './install.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './gym.jpg'];
 const urls = new Set(shell.map(path => new URL(path, self.registration.scope).href));

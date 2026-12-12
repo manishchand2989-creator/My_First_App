@@ -43,3 +43,7 @@ Open **Plans** and tap **Missed** on a workout due today or earlier with no link
 From **Overview → Thoughts & reminders**, paste one thought per line, then save. Form shows one thought per day in shuffled order and cycles through the whole list before repeating. The starter thoughts appear until you add your own. The backup includes your custom thoughts and reminder time.
 
 To get alerts when Form is closed, choose a time and select **Download calendar reminders**. Import the .ics file into Apple Calendar or iCloud Calendar on a Mac, then let that calendar sync to your iPhone. Use a separate calendar called Form Reminders if you want to delete or replace the batch easily. The file schedules alerts for the next 100 days. Generate a fresh file when you change the thoughts or time, or when the batch ends. GitHub Pages hosts Form's files and has no push-notification server.
+
+Use **Plans → Undo last Missed** to restore the most recent move and all dates it shifted, even after reopening Form. Form preserves logs and checks for later schedule changes before restoring. Moves made with older versions have no undo record.
+
+Under **Overview → Thoughts & reminders**, use **Import thoughts (.txt)** for a plain text list with one thought per line. Numbered lists work too. Review the list and tap **Save thoughts**. The quotes are saved in your journal on your device.
