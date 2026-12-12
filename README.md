@@ -35,3 +35,11 @@ Run `python3 tools/server.py` for local testing on port 3000. Use an authenticat
 4. Open **Plans → Import workout PDF**. Choose a PDF with selectable text and tables headed `Week 1, Day 1 — Workout Name` and columns Exercise, Sets, Reps, Target Weight, Rest, and Notes. For the example 12-week plan, choose **December 10, 2026** as Day 1. Review the parsed days and progression notes, make any changes, then save. Use the week selector and **Edit plan** to change an individual scheduled session.
 
 Form reads PDF files on your device. Scan-only PDFs and arbitrary table layouts are outside this import format. The app preserves rep ranges, timed and step targets, load ranges, rest, and exercise and phase notes. For the source plan it applies explicitly listed later-phase treadmill durations. Conditional changes such as a fatigue-based deload and changes to working weights remain visible as guidance so you can decide when to make them.
+
+## Missed workouts and daily reminders
+
+Open **Plans** and tap **Missed** on a workout due today or earlier with no linked logs. Review the confirmation before moving it. Form moves it to tomorrow and shifts pending workouts to make room. If a day is occupied by a workout with linked logs, Form moves around it. A workout with linked logs keeps its scheduled date.
+
+From **Overview → Thoughts & reminders**, paste one thought per line, then save. Form shows one thought per day in shuffled order and cycles through the whole list before repeating. The starter thoughts appear until you add your own. The backup includes your custom thoughts and reminder time.
+
+To get alerts when Form is closed, choose a time and select **Download calendar reminders**. Import the .ics file into Apple Calendar or iCloud Calendar on a Mac, then let that calendar sync to your iPhone. Use a separate calendar called Form Reminders if you want to delete or replace the batch easily. The file schedules alerts for the next 100 days. Generate a fresh file when you change the thoughts or time, or when the batch ends. GitHub Pages hosts Form's files and has no push-notification server.

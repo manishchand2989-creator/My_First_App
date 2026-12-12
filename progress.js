@@ -162,8 +162,8 @@ function drawWeightChart(weights, summary) {
       12 + (high - entry.kg) / (high - low) * (height - 38),
     ]);
     context.font = '12px system-ui';
-    context.fillStyle = '#a5aea3';
-    context.strokeStyle = '#353e35';
+    context.fillStyle = '#abb9d1';
+    context.strokeStyle = '#354762';
     for (const fraction of [0, .5, 1]) {
       const y = 12 + fraction * (height - 38);
       context.fillText((high - fraction * (high - low)).toFixed(1), 0, y + 4);
@@ -175,8 +175,8 @@ function drawWeightChart(weights, summary) {
     context.fillText(weights[0].date, 48, height - 4);
     context.textAlign = 'right';
     context.fillText(weights.at(-1).date, width, height - 4);
-    context.strokeStyle = '#d9fa70';
-    context.fillStyle = '#d9fa70';
+    context.strokeStyle = '#a9c5ff';
+    context.fillStyle = '#a9c5ff';
     context.lineWidth = 2;
     context.beginPath();
     points.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
@@ -230,7 +230,7 @@ function showPlans() {
     card.className = 'card workspace-card';
     card.innerHTML = `<h2></h2><div class="workspace-actions">
       <label class="plan-date">Workout date<input type="date" required></label>
-      <button class="outline" data-edit>Edit plan</button><button class="outline" data-delete>Delete plan</button>
+      <button class="outline" data-missed>Missed</button><button class="outline" data-edit>Edit plan</button><button class="outline" data-delete>Delete plan</button>
       </div><div class="plan-items"></div>`;
     card.querySelector('h2').textContent = plan.title;
     if (plan.imported) {
@@ -245,6 +245,16 @@ function showPlans() {
     }
     const date = card.querySelector('input');
     date.value = workoutDates.get(plan.id) ?? (plan.date || dateKey(new Date()));
+    const missed = card.querySelector('[data-missed]');
+    const scheduled = plan.date || dateKey(new Date());
+    missed.hidden = scheduled > dateKey(new Date()) || hasPlanLogs(plan, scheduled);
+    missed.onclick = () => markMissed(plan);
+    if (plan.missedOn) {
+      const status = document.createElement('small');
+      status.className = 'move-status';
+      status.textContent = 'Missed ' + formatDay(plan.missedOn) + ' · Rescheduled to ' + formatDay(plan.date);
+      card.querySelector('.workspace-actions').after(status);
+    }
     card.querySelector('[data-edit]').onclick = () => {
       editingPlan = plan;
       showPlanEditor();

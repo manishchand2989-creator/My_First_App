@@ -46,7 +46,10 @@ backupFile.onchange = async () => {
     const data = backup?.progress;
     if (backup?.version !== 1 || !Array.isArray(backup.records) || !backup.records.every(recordValid)
       || !Array.isArray(data?.weights) || !data.weights.every(entry => isDate(entry?.date) && positive(entry.kg))
-      || !Array.isArray(data.plans) || !data.plans.every(planValid) || !nonnegative(data.height)) {
+      || !Array.isArray(data.plans) || !data.plans.every(planValid) || !nonnegative(data.height)
+      || (data.thoughts !== undefined && (!Array.isArray(data.thoughts) || data.thoughts.length > 500
+        || !data.thoughts.every(quote => typeof quote === 'string' && quote.length <= 500)))
+      || (data.reminderTime !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.reminderTime))) {
       throw new Error('Invalid backup');
     }
   } catch {
@@ -58,6 +61,11 @@ backupFile.onchange = async () => {
     weights: mergeBackup(progress.weights, backup.progress.weights, 'date'),
     plans: mergeBackup(progress.plans, backup.progress.plans, 'id'),
     height: progress.height || backup.progress.height,
+    thoughts: progress.thoughts ?? backup.progress.thoughts,
+    reminderTime: progress.reminderTime ?? backup.progress.reminderTime,
   };
-  if (saveProgress(nextProgress, 'Progress imported.')) persist(nextRecords, 'Journal backup imported.');
+  if (saveProgress(nextProgress, 'Progress imported.')) {
+    persist(nextRecords, 'Journal backup imported.');
+    showDailyThought();
+  }
 };
