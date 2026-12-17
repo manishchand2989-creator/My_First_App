@@ -3,20 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b1426">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#090711">
+<link rel="manifest" href="manifest.webmanifest?v=form-6">
+<link rel="apple-touch-icon" href="icon-192.png?v=form-6">
 <title>Form — Training journal</title>
-<link rel="stylesheet" href="style.css">
-<script src="app.js" defer></script>
-<script src="nutrition.js" defer></script>
-<script src="pdf-plan.js" defer></script>
-<script src="pdf-import.js" defer></script>
-<script src="reschedule.js" defer></script>
-<script src="progress.js" defer></script>
-<script src="motivation.js" defer></script>
-<script src="backup.js" defer></script>
-<script src="install.js" defer></script>
+<link rel="stylesheet" href="style.css?v=form-6">
+<script src="app.js?v=form-6" defer></script>
+<script src="nutrition.js?v=form-6" defer></script>
+<script src="pdf-plan.js?v=form-6" defer></script>
+<script src="pdf-import.js?v=form-6" defer></script>
+<script src="reschedule.js?v=form-6" defer></script>
+<script src="wellness.js?v=form-6" defer></script>
+<script src="progress.js?v=form-6" defer></script>
+<script src="motivation.js?v=form-6" defer></script>
+<script src="backup.js?v=form-6" defer></script>
+<script src="install.js?v=form-6" defer></script>
+<script src="navigation.js?v=form-6" defer></script>
 </head>
 <body>
 <aside class="sidebar">
@@ -29,6 +31,7 @@
     <a href="#hydration"><span aria-hidden="true">♧</span> Hydration</a>
     <a href="#plans"><span aria-hidden="true">☷</span> Plans</a>
     <a href="#progress"><span aria-hidden="true">⌁</span> Progress</a>
+    <a href="#wellness"><span aria-hidden="true">◒</span> Sleep &amp; Training</a>
   </nav>
   <div class="sidebar-foot"><span class="avatar">F</span><div><strong>My journal</strong><small>Personal workspace</small></div></div>
 </aside>
@@ -39,8 +42,11 @@
     <div class="hero-inner"><p class="eyebrow"><span></span> YOUR FITNESS JOURNAL</p><h1>Build good<br>form<span>.</span></h1><p>Track your training, meals, and water one day at a time.</p><button class="primary" data-add="training">＋ Log exercise</button></div>
   </section>
   <section class="thought card" id="daily-thought" aria-labelledby="thought-title">
-    <div><p class="eyebrow accent" id="thought-title">THOUGHT OF THE DAY</p><blockquote></blockquote></div>
-    <button class="outline" type="button" data-thoughts>Thoughts &amp; reminders</button>
+    <div><p class="eyebrow accent" id="thought-title">THOUGHT OF THE DAY</p><blockquote aria-live="polite"></blockquote></div>
+    <div class="thought-actions">
+      <button class="outline" type="button" data-thoughts>Thoughts &amp; reminders</button>
+      <button class="outline thought-next" type="button" data-next-thought aria-label="Next thought" title="Next thought">→</button>
+    </div>
   </section>
   <section aria-labelledby="day-title">
     <div class="section-head"><div><p class="eyebrow accent">DAILY LOG</p><h2 id="day-title">Today’s overview</h2></div>

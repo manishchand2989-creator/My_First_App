@@ -11,9 +11,9 @@ const thoughtsPanel = document.querySelector('#daily-thought');
 const thoughtsForm = document.querySelector('#thought-settings');
 const quoteDay = '2026-01-01';
 
-function thoughtAt(date, quotes) {
+function thoughtAt(date, quotes, offset = 0) {
   const day = Math.round((Date.parse(date) - Date.parse(quoteDay)) / 86400000);
-  const index = ((day % quotes.length) + quotes.length) % quotes.length;
+  const index = (((day + offset) % quotes.length) + quotes.length) % quotes.length;
   const order = Array.from(quotes.keys());
   let state = quotes.join('\n').split('').reduce((hash, char) => (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0, 2166136261);
   for (let cursor = order.length - 1; cursor > 0; cursor--) {
@@ -28,10 +28,41 @@ function savedThoughts() {
   return progress.thoughts?.length ? progress.thoughts : starterThoughts;
 }
 
-function showDailyThought() {
-  thoughtsPanel.hidden = currentView() !== 'overview';
-  thoughtsPanel.querySelector('blockquote').textContent = thoughtAt(dateKey(new Date()), savedThoughts());
+const thoughtBrowseKey = 'form-thought-browse-v1';
+const nextThought = thoughtsPanel.querySelector('[data-next-thought]');
+let thoughtBrowse = {};
+
+try {
+  thoughtBrowse = JSON.parse(localStorage.getItem(thoughtBrowseKey) ?? '{}') ?? {};
+} catch {
+  // Browsing thoughts still works for the open page.
 }
+
+function showDailyThought() {
+  const today = dateKey(new Date());
+  if (thoughtBrowse.date !== today || !Number.isSafeInteger(thoughtBrowse.offset) || thoughtBrowse.offset < 0) {
+    thoughtBrowse = {date: today, offset: 0};
+  }
+  const quotes = savedThoughts();
+  thoughtsPanel.hidden = currentView() !== 'overview';
+  nextThought.disabled = quotes.length < 2;
+  thoughtsPanel.querySelector('blockquote').textContent = thoughtAt(today, quotes, thoughtBrowse.offset);
+}
+
+function storeThoughtBrowse() {
+  try {
+    localStorage.setItem(thoughtBrowseKey, JSON.stringify(thoughtBrowse));
+  } catch {
+    // The selection remains available for the open page.
+  }
+}
+
+nextThought.onclick = () => {
+  showDailyThought();
+  thoughtBrowse.offset = (thoughtBrowse.offset + 1) % savedThoughts().length;
+  storeThoughtBrowse();
+  showDailyThought();
+};
 
 function fillThoughtSettings() {
   thoughtsForm.elements.quotes.value = (progress.thoughts ?? []).join('\n');
@@ -75,7 +106,12 @@ function saveThoughtSettings() {
     return false;
   }
   const time = thoughtsForm.elements.time.value;
+  const changed = JSON.stringify(thoughts) !== JSON.stringify(progress.thoughts ?? []);
   if (!saveProgress({...progress, thoughts, reminderTime: time}, 'Thoughts and reminder time saved.')) return false;
+  if (changed) {
+    thoughtBrowse = {};
+    storeThoughtBrowse();
+  }
   showDailyThought();
   return true;
 }

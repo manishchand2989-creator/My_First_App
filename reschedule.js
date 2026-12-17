@@ -11,10 +11,14 @@ function hasPlanLogs(plan, date) {
     record.id === [plan.id, exercise.id, date].join('/')));
 }
 
+function hasPlanActivity(plan, date) {
+  return isWorkoutCompleted(plan, date) || hasPlanLogs(plan, date);
+}
+
 function proposeReschedule(plan) {
   const today = dateKey(new Date());
   const original = plan.date || today;
-  if (original > today || hasPlanLogs(plan, original)) return null;
+  if (original > today || hasPlanActivity(plan, original)) return null;
 
   const onDate = new Map();
   for (const item of progress.plans) {
@@ -25,12 +29,12 @@ function proposeReschedule(plan) {
 
   const moves = new Map();
   let next = shiftPlanDate(today, 1);
-  while (onDate.get(next)?.some(item => hasPlanLogs(item, next))) next = shiftPlanDate(next, 1);
+  while (onDate.get(next)?.some(item => hasPlanActivity(item, next))) next = shiftPlanDate(next, 1);
   moves.set(plan.id, {date: next, missedOn: original});
   let displaced = onDate.get(next) ?? [];
   while (displaced.length) {
     next = shiftPlanDate(next, 1);
-    while (onDate.get(next)?.some(item => hasPlanLogs(item, next))) next = shiftPlanDate(next, 1);
+    while (onDate.get(next)?.some(item => hasPlanActivity(item, next))) next = shiftPlanDate(next, 1);
     for (const item of displaced) moves.set(item.id, {date: next});
     displaced = onDate.get(next) ?? [];
   }
@@ -73,7 +77,7 @@ function showRescheduleUndo(container) {
   button.onclick = () => {
     const changed = move.previous.some(item => {
       const current = progress.plans.find(plan => plan.id === item.id);
-      return !current || current.date !== item.movedTo || hasPlanLogs(current, current.date);
+      return !current || current.date !== item.movedTo || hasPlanActivity(current, current.date);
     });
     const occupied = progress.plans.some(plan => dates.has(plan.date) && !allowed.has(plan.id));
     if (changed || occupied) {

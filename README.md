@@ -47,3 +47,11 @@ To get alerts when Form is closed, choose a time and select **Download calendar 
 Use **Plans → Undo last Missed** to restore the most recent move and all dates it shifted, even after reopening Form. Form preserves logs and checks for later schedule changes before restoring. Moves made with older versions have no undo record.
 
 Under **Overview → Thoughts & reminders**, use **Import thoughts (.txt)** for a plain text list with one thought per line. Numbered lists work too. Review the list and tap **Save thoughts**. The quotes are saved in your journal on your device.
+
+## Completion, exercise history, and sleep
+
+Use **Plans → Complete workout** on a workout you finished. Form counts its completion in **Sleep & Training** even if you have no exercise entries. For a strength exercise, the Plans row and logging form show the max weight you actually logged on the most recent prior day with a matching exercise name. An optional 1 kg increase is shown for supported rep targets when the previous max was at least 20 kg and the previous sets and reps met the current target.
+
+Open **Sleep & Training → Import or enter sleep** to add sleep. On the iPhone, open **Apple Health**, tap your profile picture, then **Export All Health Data**. Save the ZIP to Files and select it in Form. If your browser requests XML, unzip the export and select `export.xml`. Form reads asleep intervals and stores daily totals in the browser. The trends show sleep duration, consistency, and workouts completed over four weeks. Repeat the export and import for newer nights. You can also enter sleep manually.
+
+The **Hydration** tab has a configurable quick-add starting at **300 mL**. New water entries show the time you logged them. On the Overview, tap the arrow beside **Thought of the day** to browse the shuffled list. Your daily pick resets when the date changes.

@@ -5,7 +5,9 @@ const importButton = document.querySelector('#import-journal');
 const backupFile = document.querySelector('#backup-file');
 
 exportButton.onclick = () => {
-  const blob = new Blob([JSON.stringify({version: 1, records, progress}, null, 2)], {type: 'application/json'});
+  const {lastScheduleMove, ...backupProgress} = progress;
+  backupProgress.quickWaterAmount = quickWaterAmount;
+  const blob = new Blob([JSON.stringify({version: 1, records, progress: backupProgress}, null, 2)], {type: 'application/json'});
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -27,9 +29,23 @@ const nutritionValid = entry => isText(entry.name) && isText(entry.portion) && n
 const recordValid = entry => isId(entry?.id) && isDate(entry.date)
   && (entry.type === 'training' && exerciseValid(entry)
       || entry.type === 'nutrition' && nutritionValid(entry)
-      || entry.type === 'hydration' && positive(entry.ml));
+      || entry.type === 'hydration' && positive(entry.ml)
+        && (entry.loggedAt === undefined || (isText(entry.loggedAt) && Number.isFinite(Date.parse(entry.loggedAt)))));
 const planValid = plan => isId(plan?.id) && isText(plan.title) && (plan.date === '' || isDate(plan.date))
+  && (plan.completedDates === undefined || (Array.isArray(plan.completedDates) && plan.completedDates.every(isDate)))
   && Array.isArray(plan.exercises) && plan.exercises.every(exercise => exerciseValid(exercise) && isId(exercise.id));
+
+const sleepValid = entry => isDate(entry?.date) && Number.isInteger(entry.minutes)
+  && entry.minutes > 0 && entry.minutes <= 1440 && ['apple', 'manual'].includes(entry.source);
+
+function mergePlanCompletions(saved, incoming) {
+  const imported = new Map(incoming.map(plan => [plan.id, plan]));
+  return mergeBackup(saved, incoming, 'id').map(plan => {
+    const dates = imported.get(plan.id)?.completedDates ?? [];
+    if (!dates.length) return plan;
+    return {...plan, completedDates: [...new Set([...(plan.completedDates ?? []), ...dates])].sort()};
+  });
+}
 
 function mergeBackup(saved, incoming, field) {
   return [...new Map([...incoming, ...saved].map(item => [item[field], item])).values()];
@@ -49,6 +65,8 @@ backupFile.onchange = async () => {
       || !Array.isArray(data.plans) || !data.plans.every(planValid) || !nonnegative(data.height)
       || (data.thoughts !== undefined && (!Array.isArray(data.thoughts) || data.thoughts.length > 500
         || !data.thoughts.every(quote => typeof quote === 'string' && quote.length <= 500)))
+      || (data.sleep !== undefined && (!Array.isArray(data.sleep) || !data.sleep.every(sleepValid)))
+      || (data.quickWaterAmount !== undefined && !validQuickWaterAmount(data.quickWaterAmount))
       || (data.reminderTime !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.reminderTime))) {
       throw new Error('Invalid backup');
     }
@@ -58,13 +76,18 @@ backupFile.onchange = async () => {
   }
   const nextRecords = mergeBackup(records, backup.records, 'id');
   const nextProgress = {
+    ...progress,
     weights: mergeBackup(progress.weights, backup.progress.weights, 'date'),
-    plans: mergeBackup(progress.plans, backup.progress.plans, 'id'),
+    plans: mergePlanCompletions(progress.plans, backup.progress.plans),
+    sleep: mergeBackup(progress.sleep ?? [], backup.progress.sleep ?? [], 'date'),
     height: progress.height || backup.progress.height,
     thoughts: progress.thoughts ?? backup.progress.thoughts,
     reminderTime: progress.reminderTime ?? backup.progress.reminderTime,
   };
   if (saveProgress(nextProgress, 'Progress imported.')) {
+    if (backup.progress.quickWaterAmount !== undefined && localStorage.getItem(waterShortcutKey) === null) {
+      setQuickWaterAmount(backup.progress.quickWaterAmount);
+    }
     persist(nextRecords, 'Journal backup imported.');
     showDailyThought();
   }

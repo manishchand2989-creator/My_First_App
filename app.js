@@ -34,13 +34,18 @@ const dialog = document.querySelector('#dialog');
 const form = document.querySelector('#form');
 const notice = document.querySelector('#notice');
 const key = 'form-journal-v1';
+const waterShortcutKey = 'form-water-shortcut-v1';
+const defaultQuickWaterAmount = 300;
 const number = new Intl.NumberFormat();
 const dateLabel = new Intl.DateTimeFormat(undefined, {dateStyle: 'long'});
+const timeLabel = new Intl.DateTimeFormat(undefined, {timeStyle: 'short'});
+const dateTimeLabel = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'});
 let timer;
 let activeForm;
 const workspaceView = document.querySelector('#workspace-view');
-const workspaceLabels = {plans: 'Plans', progress: 'Progress'};
+const workspaceLabels = {plans: 'Plans', progress: 'Progress', wellness: 'Sleep & Training'};
 let records = [];
+let quickWaterAmount = defaultQuickWaterAmount;
 
 function announce(message) {
   notice.textContent = message;
@@ -53,6 +58,70 @@ try {
   if (Array.isArray(saved)) records = saved;
 } catch {
   announce('Your saved journal could not be loaded.');
+}
+
+function validQuickWaterAmount(value) {
+  const ml = Number(value);
+  return Number.isInteger(ml) && ml >= 1 && ml <= 10000;
+}
+
+function readQuickWaterAmount() {
+  try {
+    const saved = localStorage.getItem(waterShortcutKey);
+    return validQuickWaterAmount(saved) ? Number(saved) : defaultQuickWaterAmount;
+  } catch {
+    return defaultQuickWaterAmount;
+  }
+}
+
+function setQuickWaterAmount(value) {
+  if (!validQuickWaterAmount(value)) return false;
+  const ml = Number(value);
+  try {
+    localStorage.setItem(waterShortcutKey, String(ml));
+  } catch {
+    announce('Could not save your quick-add amount. Check that browser storage is available.');
+    return false;
+  }
+  quickWaterAmount = ml;
+  return true;
+}
+
+quickWaterAmount = readQuickWaterAmount();
+
+function exerciseKey(name) {
+  return name.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu, ' ').replace(/[‘’]/gu, "'");
+}
+
+function exerciseHistoryText(name, date, planned) {
+  if (!name?.trim() || !date) return '';
+  const key = exerciseKey(name);
+  const unit = planned?.unit || 'reps';
+  let lastDate = '';
+  let entries = [];
+  for (const entry of records) {
+    if (entry.type !== 'training' || typeof entry.name !== 'string' || entry.date >= date || entry.date < lastDate
+      || (entry.unit || 'reps') !== unit || exerciseKey(entry.name) !== key) continue;
+    if (entry.date > lastDate) {
+      lastDate = entry.date;
+      entries = [];
+    }
+    entries.push(entry);
+  }
+  if (!lastDate || unit !== 'reps') return '';
+
+  const weights = entries.map(entry => Number(entry.weight)).filter(weight => Number.isFinite(weight) && weight > 0);
+  const day = dateLabel.format(new Date(lastDate + 'T12:00:00'));
+  if (!weights.length) return 'Last session: ' + day + ' · No weight recorded';
+  const max = Math.max(...weights);
+  const history = 'Last session max: ' + number.format(max) + ' kg · ' + day;
+  if (!planned || max < 20) return history;
+  const target = /^(\d+)\s*(?:[-–—]\s*(\d+))?(?:\s+reps?)?$/i.exec((planned.target || String(planned.reps ?? '')).trim());
+  const reps = Number(target?.[2] ?? target?.[1]);
+  const sets = Number(planned.sets);
+  const reachedTarget = entries.some(entry => Number(entry.weight) === max
+    && Number(entry.reps) >= reps && Number(entry.sets) >= sets);
+  return reachedTarget ? history + ' · Optional next load: ' + number.format(max + 1) + ' kg' : history;
 }
 
 function dateKey(date) {
@@ -103,7 +172,14 @@ function render() {
       <div class="metric">${number.format(total)}<span>${unit}</span></div>
       <p>${hint}</p>
       <div class="card-actions"><button class="card-button" data-add="${type}">＋ ${category.action}</button>
-      ${type === 'hydration' ? '<button class="card-button" data-glass>＋ 250 mL</button>' : ''}</div>
+      ${type === 'hydration' ? `<button class="card-button" data-glass>＋ ${number.format(quickWaterAmount)} mL</button>` : ''}</div>
+      ${type === 'hydration' ? `<details class="water-shortcut">
+        <summary>Quick-add amount</summary>
+        <form class="water-shortcut-form">
+          <label>Amount (mL)<input name="quickWater" type="number" min="1" max="10000" step="1" value="${quickWaterAmount}" required></label>
+          <button class="outline" type="submit">Save amount</button>
+        </form>
+      </details>` : ''}
     </article>`;
   }).join('');
 
@@ -133,6 +209,11 @@ function renderEntry(record) {
     details = [record.portion, record.calories === '' ? '' : record.calories + ' kcal'].filter(Boolean).join(' · ') || 'Food entry';
   } else {
     details = number.format(record.ml) + ' mL';
+    const loggedAt = new Date(record.loggedAt);
+    if (record.loggedAt && Number.isFinite(loggedAt.getTime())) {
+      const formatter = dateKey(loggedAt) === record.date ? timeLabel : dateTimeLabel;
+      details += ' · Logged ' + formatter.format(loggedAt);
+    }
   }
   if (record.estimate) {
     const {protein, carbs, fat} = record.estimate;
@@ -163,7 +244,7 @@ function persist(next, message) {
 }
 
 function openForm(type, record, planned) {
-  const entryDate = planned?.date ?? dateInput.value;
+  const entryDate = planned?.date ?? record?.date ?? dateInput.value;
   activeForm = {type, date: entryDate, id: record?.id ?? planned?.id, unit: record?.unit ?? planned?.unit};
   document.querySelector('#dialog-title').textContent = record ? 'Edit entry' : categories[type].action;
   document.querySelector('#form-date').textContent = dateLabel.format(new Date(entryDate + 'T12:00:00'));
@@ -185,6 +266,20 @@ function openForm(type, record, planned) {
     label.append(input);
     fields.append(label);
   });
+  if (type === 'training') {
+    const history = document.createElement('small');
+    history.className = 'exercise-history';
+    history.setAttribute('aria-live', 'polite');
+    const name = form.elements.name;
+    function showHistory() {
+      const matchesPlan = planned && exerciseKey(name.value) === exerciseKey(planned.name);
+      history.textContent = exerciseHistoryText(name.value, entryDate, matchesPlan ? planned : activeForm);
+      history.hidden = !history.textContent;
+    }
+    name.addEventListener('input', showHistory);
+    fields.append(history);
+    showHistory();
+  }
   document.dispatchEvent(new CustomEvent('entry-form', {detail: {type, record}}));
   dialog.showModal();
 }
@@ -200,7 +295,9 @@ form.addEventListener('submit', event => {
   const estimate = document.querySelector('#estimate').savedEstimate;
   const record = {...values, ...activeForm, id: activeForm.id ?? crypto.randomUUID()};
   if (estimate && estimate.name === values.name && estimate.portion === values.portion && String(estimate.calories) === values.calories) record.estimate = estimate;
-  const next = records.some(item => item.id === record.id) ? records.map(item => item.id === record.id ? record : item) : [...records, record];
+  const existing = records.find(item => item.id === record.id);
+  if (record.type === 'hydration') record.loggedAt = existing ? existing.loggedAt : new Date().toISOString();
+  const next = existing ? records.map(item => item.id === record.id ? record : item) : [...records, record];
   if (persist(next, 'Entry saved.')) dialog.close();
 });
 
@@ -209,7 +306,20 @@ document.addEventListener('click', event => {
   const add = event.target.closest('[data-add]');
   if (add) openForm(add.dataset.add);
   if (event.target.closest('[data-glass]')) {
-    persist([...records, {type: 'hydration', date: dateInput.value, id: crypto.randomUUID(), ml: 250}], 'Added 250 mL of water.');
+    const record = {
+      type: 'hydration', date: dateInput.value, id: crypto.randomUUID(),
+      ml: quickWaterAmount, loggedAt: new Date().toISOString(),
+    };
+    persist([...records, record], 'Added ' + number.format(record.ml) + ' mL of water.');
+  }
+});
+cards.addEventListener('submit', event => {
+  if (!event.target.matches('.water-shortcut-form')) return;
+  event.preventDefault();
+  if (setQuickWaterAmount(event.target.elements.quickWater.value)) {
+    render();
+    cards.querySelector('[data-glass]')?.focus();
+    announce('Quick-add set to ' + number.format(quickWaterAmount) + ' mL.');
   }
 });
 
@@ -230,9 +340,10 @@ document.querySelector('#today').addEventListener('click', goToday);
 dateInput.addEventListener('change', () => dateInput.value ? render() : goToday());
 window.addEventListener('hashchange', render);
 window.addEventListener('storage', event => {
+  if (event.key === waterShortcutKey || event.key === null) quickWaterAmount = readQuickWaterAmount();
   if (event.key === key || event.key === null) {
     records = JSON.parse(localStorage.getItem(key) ?? '[]');
-    render();
   }
+  if (event.key === key || event.key === waterShortcutKey || event.key === null) render();
 });
 goToday();

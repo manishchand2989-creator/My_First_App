@@ -30,7 +30,8 @@ function saveProgress(next, message) {
 
 document.addEventListener('workspace-render', event => {
   if (event.detail === 'progress') showProgress();
-  else showPlans();
+  if (event.detail === 'plans') showPlans();
+  if (event.detail === 'wellness') showWellness();
 });
 window.addEventListener('hashchange', () => { if (currentView() !== 'plans') editingPlan = undefined; });
 window.addEventListener('storage', event => {
@@ -162,8 +163,8 @@ function drawWeightChart(weights, summary) {
       12 + (high - entry.kg) / (high - low) * (height - 38),
     ]);
     context.font = '12px system-ui';
-    context.fillStyle = '#abb9d1';
-    context.strokeStyle = '#354762';
+    context.fillStyle = '#bcb0cb';
+    context.strokeStyle = '#383046';
     for (const fraction of [0, .5, 1]) {
       const y = 12 + fraction * (height - 38);
       context.fillText((high - fraction * (high - low)).toFixed(1), 0, y + 4);
@@ -175,8 +176,8 @@ function drawWeightChart(weights, summary) {
     context.fillText(weights[0].date, 48, height - 4);
     context.textAlign = 'right';
     context.fillText(weights.at(-1).date, width, height - 4);
-    context.strokeStyle = '#a9c5ff';
-    context.fillStyle = '#a9c5ff';
+    context.strokeStyle = '#dcb0ff';
+    context.fillStyle = '#dcb0ff';
     context.lineWidth = 2;
     context.beginPath();
     points.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
@@ -195,8 +196,16 @@ function drawWeightChart(weights, summary) {
   plot();
 }
 
+function isRestPlan(plan) {
+  return /^\s*(?:(?:full\s+)?rest(?:\s+day)?|active\s+recovery|recovery\s+day)\s*(?:$|[(:–—])/i.test(plan.title);
+}
+
+function isWorkoutCompleted(plan, date) {
+  return plan.completedDates?.includes(date) ?? false;
+}
+
 function showPlans() {
-  workspaceView.innerHTML = heading('TRAINING', 'Workout plans', 'Build a routine, choose a future date, and log each exercise when you train.') + `
+  workspaceView.innerHTML = heading('TRAINING', 'Workout plans', 'Schedule routines and mark workouts complete as you finish them.') + `
     <div class="workspace-actions" id="plan-actions"><button class="primary" data-new-plan>＋ New plan</button></div>
     <div id="plan-editor"></div><div id="plan-list"></div>`;
   workspaceView.querySelector('[data-new-plan]').onclick = () => {
@@ -231,8 +240,9 @@ function showPlans() {
     card.className = 'card workspace-card';
     card.innerHTML = `<h2></h2><div class="workspace-actions">
       <label class="plan-date">Workout date<input type="date" required></label>
+      <button class="outline" type="button" data-complete>Complete workout</button>
       <button class="outline" data-missed>Missed</button><button class="outline" data-edit>Edit plan</button><button class="outline" data-delete>Delete plan</button>
-      </div><div class="plan-items"></div>`;
+      </div><small class="completion-status" role="status" hidden></small><div class="plan-items"></div>`;
     card.querySelector('h2').textContent = plan.title;
     if (plan.imported) {
       const details = document.createElement('details');
@@ -246,10 +256,9 @@ function showPlans() {
     }
     const date = card.querySelector('input');
     date.value = workoutDates.get(plan.id) ?? (plan.date || dateKey(new Date()));
+    const complete = card.querySelector('[data-complete]');
+    const completedStatus = card.querySelector('.completion-status');
     const missed = card.querySelector('[data-missed]');
-    const scheduled = plan.date || dateKey(new Date());
-    missed.hidden = scheduled > dateKey(new Date()) || hasPlanLogs(plan, scheduled);
-    missed.onclick = () => markMissed(plan);
     if (plan.missedOn) {
       const status = document.createElement('small');
       status.className = 'move-status';
@@ -262,11 +271,38 @@ function showPlans() {
       workspaceView.querySelector('#plan-editor input').focus();
     };
     card.querySelector('[data-delete]').onclick = () => {
-      if (confirm('Delete this plan?') && saveProgress({...progress, plans: progress.plans.filter(item => item.id !== plan.id)}, 'Workout plan deleted.')) {
+      const message = plan.completedDates?.length ? 'Delete this plan and its workout completion history?' : 'Delete this plan?';
+      if (confirm(message) && saveProgress({...progress, plans: progress.plans.filter(item => item.id !== plan.id)}, 'Workout plan deleted.')) {
         editingPlan = undefined;
         showPlans();
       }
     };
+    function showWorkoutActions() {
+      const today = dateKey(new Date());
+      const scheduled = plan.date || today;
+      const completed = isWorkoutCompleted(plan, date.value);
+      complete.hidden = !date.value || date.value > today || isRestPlan(plan);
+      complete.textContent = completed ? 'Undo completion' : 'Complete workout';
+      completedStatus.hidden = !completed;
+      completedStatus.textContent = completed ? 'Workout completed on ' + formatDay(date.value) + '.' : '';
+      missed.hidden = date.value !== scheduled || scheduled > today || hasPlanActivity(plan, scheduled);
+    }
+    complete.onclick = () => {
+      const day = date.value;
+      const current = progress.plans.find(item => item.id === plan.id);
+      if (!current || !day || day > dateKey(new Date()) || isRestPlan(current)) return;
+      const completed = isWorkoutCompleted(current, day);
+      const completedDates = completed
+        ? current.completedDates.filter(item => item !== day)
+        : [...(current.completedDates ?? []), day].sort();
+      const updated = {...current, completedDates};
+      const plans = progress.plans.map(item => item.id === current.id ? updated : item);
+      if (saveProgress({...progress, plans}, completed ? 'Workout completion undone.' : 'Workout completed.')) {
+        plan = updated;
+        showWorkoutActions();
+      }
+    };
+    missed.onclick = () => markMissed(plan);
     const items = card.querySelector('.plan-items');
     function showExercises() {
       items.replaceChildren();
@@ -281,6 +317,13 @@ function showPlans() {
         const load = exercise.weightTarget || (exercise.weight === '' ? '' : exercise.weight + ' kg');
         row.querySelector('small').textContent = [exercise.sets + ' sets × ' + target, load,
           exercise.rest && 'Rest ' + exercise.rest, exercise.notes, entry && 'Logged'].filter(Boolean).join(' · ');
+        const history = exerciseHistoryText(exercise.name, date.value, exercise);
+        if (history) {
+          const previous = document.createElement('small');
+          previous.className = 'exercise-history';
+          previous.textContent = history;
+          row.querySelector('.entry-info').append(previous);
+        }
         const log = row.querySelector('button');
         log.textContent = entry ? 'Edit log' : 'Log exercise';
         log.disabled = !date.value || date.value > dateKey(new Date());
@@ -295,8 +338,10 @@ function showPlans() {
     }
     date.onchange = () => {
       workoutDates.set(plan.id, date.value);
+      showWorkoutActions();
       showExercises();
     };
+    showWorkoutActions();
     showExercises();
     list.append(card);
   });
