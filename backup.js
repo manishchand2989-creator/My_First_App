@@ -65,6 +65,10 @@ backupFile.onchange = async () => {
       || !Array.isArray(data.plans) || !data.plans.every(planValid) || !nonnegative(data.height)
       || (data.thoughts !== undefined && (!Array.isArray(data.thoughts) || data.thoughts.length > 500
         || !data.thoughts.every(quote => typeof quote === 'string' && quote.length <= 500)))
+      || (data.bmiAge !== undefined && data.bmiAge !== ''
+        && (!Number.isInteger(data.bmiAge) || data.bmiAge < 0 || data.bmiAge > 125))
+      || (data.bmiGoalKg !== undefined && data.bmiGoalKg !== ''
+        && (!Number.isFinite(data.bmiGoalKg) || data.bmiGoalKg < 1 || data.bmiGoalKg > 700))
       || (data.sleep !== undefined && (!Array.isArray(data.sleep) || !data.sleep.every(sleepValid)))
       || (data.quickWaterAmount !== undefined && !validQuickWaterAmount(data.quickWaterAmount))
       || (data.reminderTime !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.reminderTime))) {
@@ -81,6 +85,8 @@ backupFile.onchange = async () => {
     plans: mergePlanCompletions(progress.plans, backup.progress.plans),
     sleep: mergeBackup(progress.sleep ?? [], backup.progress.sleep ?? [], 'date'),
     height: progress.height || backup.progress.height,
+    bmiAge: progress.bmiAge ?? backup.progress.bmiAge,
+    bmiGoalKg: progress.bmiGoalKg ?? backup.progress.bmiGoalKg,
     thoughts: progress.thoughts ?? backup.progress.thoughts,
     reminderTime: progress.reminderTime ?? backup.progress.reminderTime,
   };

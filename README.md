@@ -55,3 +55,9 @@ Use **Plans → Complete workout** on a workout you finished. Form counts its co
 Open **Sleep & Training → Import or enter sleep** to add sleep. On the iPhone, open **Apple Health**, tap your profile picture, then **Export All Health Data**. Save the ZIP to Files and select it in Form. If your browser requests XML, unzip the export and select `export.xml`. Form reads asleep intervals and stores daily totals in the browser. The trends show sleep duration, consistency, and workouts completed over four weeks. Repeat the export and import for newer nights. You can also enter sleep manually.
 
 The **Hydration** tab has a configurable quick-add starting at **300 mL**. New water entries show the time you logged them. On the Overview, tap the arrow beside **Thought of the day** to browse the shuffled list. Your daily pick resets when the date changes.
+
+## BMI and weight goals
+
+In **Progress → BMI calculator**, enter your height, current weight, and age in years. You can also set a goal weight to see its BMI and how far it is from your current weight. Form remembers your height, age, and goal. The latest weigh-in fills the current weight field when available.
+
+From age 20 onward, Form compares current BMI and goal BMI with the CDC adult screening categories. For ages 2–19, BMI interpretation uses age- and sex-specific growth charts. BMI is one screening measure and does not directly measure body fat or muscle. Any reference weight range is calculated from the adult BMI cutoffs and your height. You choose your own goal.

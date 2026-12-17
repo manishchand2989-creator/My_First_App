@@ -67,12 +67,21 @@ function showProgress() {
       <form class="workspace-form" id="bmi-form">
         <div class="inline-fields">
           <label>Height (cm)<input name="height" type="number" step="any" min="20" max="300" required></label>
-          <label>Weight (kg)<input name="kg" type="number" step="any" min="1" max="700" required></label>
+          <label>Current weight (kg)<input name="kg" type="number" step="any" min="1" max="700" required></label>
+          <label>Age in years (optional)<input name="age" type="number" step="1" min="0" max="125"></label>
+          <label>Goal weight (kg, optional)<input name="goalKg" type="number" step="any" min="1" max="700"></label>
         </div>
         <button class="outline">Calculate BMI</button>
       </form>
-      <p id="bmi-result" aria-live="polite"></p>
-      <small>BMI is a screening measure. It doesn’t measure body fat or muscle directly.</small>
+      <div class="bmi-feedback" aria-live="polite" hidden>
+        <p id="bmi-result"></p>
+        <p id="bmi-context"></p>
+        <p id="bmi-reference" hidden></p>
+        <p id="bmi-goal-result" hidden></p>
+        <p id="bmi-goal-distance" hidden></p>
+      </div>
+      <small>BMI is a screening measure. It cannot distinguish muscle from fat. Use it alongside other health information when deciding whether to change your weight.</small>
+      <small><a class="bmi-source" id="bmi-source" href="https://www.cdc.gov/bmi/about/index.html" target="_blank" rel="noopener">CDC BMI guidance</a></small>
     </article>`;
 
   const weights = [...progress.weights].sort((a, b) => a.date.localeCompare(b.date));
@@ -91,15 +100,16 @@ function showProgress() {
   const bmiForm = workspaceView.querySelector('#bmi-form');
   bmiForm.elements.height.value = progress.height;
   bmiForm.elements.kg.value = latest?.kg ?? '';
-  const bmi = (kg, height) => {
-    workspaceView.querySelector('#bmi-result').textContent = 'BMI: ' + (kg / (height / 100) ** 2).toFixed(1);
-  };
-  if (latest && progress.height) bmi(latest.kg, progress.height);
+  bmiForm.elements.age.value = progress.bmiAge ?? '';
+  bmiForm.elements.goalKg.value = progress.bmiGoalKg ?? '';
+  if (latest && progress.height) showBmiFeedback(latest.kg, progress.height, progress.bmiAge ?? '', progress.bmiGoalKg ?? '');
   bmiForm.addEventListener('submit', event => {
     event.preventDefault();
-    const {height, kg} = Object.fromEntries(new FormData(bmiForm));
-    saveProgress({...progress, height}, 'Height saved.');
-    bmi(Number(kg), Number(height));
+    const {height, kg, age, goalKg} = Object.fromEntries(new FormData(bmiForm));
+    const bmiAge = age === '' ? '' : Number(age);
+    const bmiGoalKg = goalKg === '' ? '' : Number(goalKg);
+    saveProgress({...progress, height, bmiAge, bmiGoalKg}, 'BMI settings saved.');
+    showBmiFeedback(Number(kg), Number(height), bmiAge, bmiGoalKg);
   });
 
   const trend = workspaceView.querySelector('#weight-trend');
@@ -131,6 +141,67 @@ function showProgress() {
     };
     history.append(row);
   });
+}
+
+function adultBmiCategory(bmi) {
+  if (bmi < 18.5) return 'Underweight range';
+  if (bmi < 25) return 'Healthy-weight range';
+  if (bmi < 30) return 'Overweight range';
+  return 'Obesity range';
+}
+
+function formattedBmi(bmi, adult) {
+  const rounded = bmi.toFixed(1);
+  if (adult && adultBmiCategory(bmi) !== adultBmiCategory(Number(rounded))) {
+    return 'just below ' + rounded;
+  }
+  return rounded;
+}
+
+function showBmiFeedback(kg, height, age, goalKg) {
+  const heightSquared = height ** 2;
+  const bmi = kg * 10000 / heightSquared;
+  const adult = age !== '' && age >= 20;
+  const child = age !== '' && age >= 2 && age < 20;
+  const reference = workspaceView.querySelector('#bmi-reference');
+  const source = workspaceView.querySelector('#bmi-source');
+  workspaceView.querySelector('.bmi-feedback').hidden = false;
+  workspaceView.querySelector('#bmi-result').textContent = 'BMI: ' + formattedBmi(bmi, adult);
+
+  let context;
+  if (adult) {
+    context = adultBmiCategory(bmi) + ' under the CDC adult BMI screening ranges.';
+    const lower = number.format(Number((18.5 * heightSquared / 10000).toFixed(1)));
+    const upper = number.format(Number((25 * heightSquared / 10000).toFixed(1)));
+    reference.textContent = 'At this height, the adult healthy-weight BMI range corresponds to roughly ' + lower + '–' + upper + ' kg.';
+    source.href = 'https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html';
+    source.textContent = 'CDC adult BMI ranges';
+  } else {
+    if (age === '') context = 'Add your age to see which BMI guidance applies.';
+    else if (child) context = 'For ages 2–19, BMI is interpreted using age- and sex-specific growth chart percentiles.';
+    else context = 'For children under 2, growth is assessed using other measurements.';
+    source.href = child
+      ? 'https://www.cdc.gov/bmi/child-teen-calculator/bmi-categories.html'
+      : 'https://www.cdc.gov/bmi/about/index.html';
+    source.textContent = child ? 'CDC child and teen BMI guidance' : 'CDC BMI guidance';
+  }
+  workspaceView.querySelector('#bmi-context').textContent = context;
+  reference.hidden = !adult;
+
+  const goal = workspaceView.querySelector('#bmi-goal-result');
+  const distance = workspaceView.querySelector('#bmi-goal-distance');
+  goal.hidden = distance.hidden = goalKg === '';
+  if (goalKg === '') return;
+  const goalBmi = goalKg * 10000 / heightSquared;
+  const comparison = goalBmi < 18.5 ? 'below' : goalBmi < 25 ? 'within' : 'above';
+  goal.textContent = 'Goal BMI: ' + formattedBmi(goalBmi, adult)
+    + (adult ? ' · ' + comparison + ' the adult healthy-weight BMI range' : '');
+
+  const difference = kg - goalKg;
+  const absolute = Math.abs(difference);
+  const delta = absolute < 0.1 ? 'less than 0.1' : number.format(Number(absolute.toFixed(1)));
+  distance.textContent = difference === 0 ? 'Your entered weight matches your goal.'
+    : 'Your entered weight is ' + delta + ' kg ' + (difference > 0 ? 'above' : 'below') + ' your goal.';
 }
 
 function formatDay(date) {

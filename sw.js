@@ -1,6 +1,6 @@
 'use strict';
 
-const release = 'form-6';
+const release = 'form-7';
 const prefix = 'form-offline-' + self.registration.scope + '-';
 const cacheName = prefix + release;
 const pages = ['./', './index.html'];
